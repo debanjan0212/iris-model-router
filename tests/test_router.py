@@ -45,6 +45,7 @@ def test_with_the_switch_on_the_paid_model_gets_the_request_and_its_key(iris, cl
 
 
 def test_a_key_kept_in_a_file_is_read_again_for_every_request(iris, models, cloud, tmp_path, monkeypatch):
+    from aegis_contracts.identity import Door
     from fastapi.testclient import TestClient
 
     from iris_router.app import Settings, create_app
@@ -53,7 +54,7 @@ def test_a_key_kept_in_a_file_is_read_again_for_every_request(iris, models, clou
     token.write_text("first-" + "a" * 20 + "\n")
     built = models()
     built.models[1].key_env, built.models[1].key_file = "", str(token)
-    with TestClient(create_app(built, Settings(allow_paid=True)), client=("127.0.0.1", 50000)) as client:
+    with TestClient(create_app(built, Settings(allow_paid=True), Door()), client=("127.0.0.1", 50000)) as client:
         chat(client, model="cloud")
         token.write_text("second-" + "b" * 20)
         chat(client, model="cloud")
@@ -83,13 +84,14 @@ def test_each_tenant_has_a_daily_allowance_of_paid_requests(iris, cloud, local):
 
 
 def test_over_the_allowance_with_no_free_fallback_is_refused(iris, models, cloud):
+    from aegis_contracts.identity import Door
     from fastapi.testclient import TestClient
 
     from iris_router.app import Settings, create_app
 
     built = models(paid_requests_per_tenant_per_day=1)
     built.models[1].fallback = []
-    with TestClient(create_app(built, Settings(allow_paid=True)), client=("127.0.0.1", 50000)) as client:
+    with TestClient(create_app(built, Settings(allow_paid=True), Door()), client=("127.0.0.1", 50000)) as client:
         assert chat(client, model="cloud").status_code == 200
         refused = chat(client, model="cloud")
     assert refused.status_code == 429 and refused.json()["error"]["code"] == "allowance_used_up"

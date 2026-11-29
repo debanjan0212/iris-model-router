@@ -5,6 +5,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from aegis_contracts.identity import Door
 from fastapi.testclient import TestClient
 
 from iris_router.app import Settings, create_app
@@ -99,8 +100,8 @@ def iris(models, monkeypatch):
     monkeypatch.setenv("TEST_CLOUD_KEY", "the-key-" + "k" * 24)
     opened = []
 
-    def start(allow_paid=False, settings=None, client=("127.0.0.1", 50000), **limits):
-        app = create_app(models(**limits), settings or Settings(allow_paid=allow_paid))
+    def start(allow_paid=False, door=None, client=("127.0.0.1", 50000), **limits):
+        app = create_app(models(**limits), Settings(allow_paid=allow_paid), door or Door())
         test_client = TestClient(app, client=client)
         test_client.__enter__()
         opened.append(test_client)

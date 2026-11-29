@@ -93,13 +93,13 @@ IRIS_ALLOW_PAID=true make run MODEL=<your local model>
 
 ### Do it
 
-Start it with `python -m iris_router` and these settings:
+Start it with `python -m iris_router` and these settings. The three `AEGIS_` ones are the same in every Aegis service:
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `IRIS_ISSUER` | The identity provider's issuer address. Setting it switches sign-in on and makes iris listen on all addresses | empty: this machine only |
-| `IRIS_AUDIENCE` | The audience a token must carry | `aegis-api` |
-| `IRIS_SERVICES` | Client ids allowed to call for a tenant, comma separated | `aegis-agents` |
+| `AEGIS_ISSUER` | The identity provider's issuer address. Setting it switches sign-in on and makes iris listen on all addresses | empty: this machine only |
+| `AEGIS_AUDIENCE` | The audience a token must carry | `aegis-api` |
+| `AEGIS_SERVICES` | Client ids allowed to call for a tenant, comma separated | `aegis-agents` |
 | `IRIS_ALLOW_PAID` | `true` allows paid models | off |
 | `IRIS_MODELS` | Path to your own models file | the file in this package |
 | `IRIS_PORT` | Port to listen on | `8080` |
@@ -132,8 +132,7 @@ say `paid: true` or `paid: false`; there is no default. A misspelt setting stops
 | `paid_models_off` | You asked for a paid model and the switch is off | That is the rule working. See "Use a cloud model" |
 | `allowance_used_up` | The tenant used its paid requests for today | Wait for tomorrow (UTC) or raise the limit in the models file |
 | `model_not_ready ... an https address` | An entry with a key, or a paid one, points at plain HTTP on another machine | Use the `https://` address |
-| `no_sign_in_configured` | Iris has no `IRIS_ISSUER` and the call came from another machine | Call it from the same machine, or set up sign-in |
-| `not_signed_in` | The token is missing, expired or for another audience | Iris's own log has the reason on a `refused a caller` line |
+| `not_signed_in` | The token is missing, expired or for another audience. Or iris has no `AEGIS_ISSUER` and the call came from another machine | Iris's own log has the reason on a `refused a caller` line |
 
 ## Work on iris
 

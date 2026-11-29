@@ -1,7 +1,7 @@
 """The router. Callers speak the OpenAI chat completions API to iris; iris picks where the request goes.
 
 The rules it holds, in the order a request meets them:
-  1. Know who is calling (a sign-in token, or only this machine when no identity provider is set).
+  1. Know who is calling: the shared front door (a sign-in token, or this machine only when no identity provider is set).
   2. A model that costs money is refused until IRIS_ALLOW_PAID=true. That switch is the only way.
   3. Each tenant has a daily allowance of paid requests, and no request may ask for more output than the limit.
   4. When a model is down the next one on its fallback list is tried, never a paid one while paid is off.
@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -23,8 +22,7 @@ from datetime import UTC, datetime
 
 import httpx2 as httpx
 from aegis_contracts import Caller
-from aegis_contracts.identity import NotAllowed, Verifier
-from aegis_contracts.messages import TENANT
+from aegis_contracts.identity import Door, NotAllowed
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
@@ -38,22 +36,13 @@ PROVIDER_TROUBLE = {401, 403, 408, 429}
 
 @dataclass
 class Settings:
-    """Everything iris reads from the environment."""
+    """What iris itself reads from the environment. Who may call is the front door's business (AEGIS_ISSUER and friends)."""
 
     allow_paid: bool = False
-    issuer: str = ""  # empty: no identity provider, so only callers on this machine are answered
-    audience: str = "aegis-api"
-    services: tuple[str, ...] = ("aegis-agents",)
 
     @classmethod
     def from_environment(cls) -> Settings:
-        services = tuple(name.strip() for name in os.environ.get("IRIS_SERVICES", "aegis-agents").split(",") if name.strip())
-        return cls(
-            allow_paid=os.environ.get("IRIS_ALLOW_PAID", "").lower() == "true",
-            issuer=os.environ.get("IRIS_ISSUER", ""),
-            audience=os.environ.get("IRIS_AUDIENCE", "aegis-api"),
-            services=services,
-        )
+        return cls(allow_paid=os.environ.get("IRIS_ALLOW_PAID", "").lower() == "true")
 
 
 class Refused(Exception):
@@ -88,11 +77,11 @@ class Allowance:
             return True
 
 
-def create_app(models: Models | None = None, settings: Settings | None = None) -> FastAPI:
+def create_app(models: Models | None = None, settings: Settings | None = None, door: Door | None = None) -> FastAPI:
     models = models or load(os.environ.get("IRIS_MODELS"))
     settings = settings or Settings.from_environment()
+    door = door or Door.from_environment()
     limits = models.limits
-    verifier = Verifier(settings.issuer, settings.audience, services=settings.services) if settings.issuer else None
     allowance = Allowance(limits.paid_requests_per_tenant_per_day)
 
     @asynccontextmanager
@@ -109,12 +98,8 @@ def create_app(models: Models | None = None, settings: Settings | None = None) -
         return _error(why.status, why.code, why.message)
 
     def caller_of(request: Request) -> Caller:
-        if verifier is None:
-            if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
-                raise Refused(403, "no_sign_in_configured", "iris has no identity provider set, so it answers this machine only")
-            return Caller(subject="this-machine", name="this machine", role="admin")
         try:
-            return verifier.caller(request.headers.get("authorization"))
+            return door.caller(request.headers.get("authorization"), request.client.host if request.client else None)
         except NotAllowed as why:
             log.warning("refused a caller: %s", why)
             raise Refused(401, "not_signed_in", "a valid sign-in token is required") from why
@@ -187,9 +172,10 @@ def create_app(models: Models | None = None, settings: Settings | None = None) -
         started = time.monotonic()
         if caller.role == "read":
             raise Refused(403, "read_only", "people in the read group can list models but not use them")
-        tenant = request.headers.get("x-aegis-tenant", "default") if caller.role == "service" else caller.tenant
-        if not re.match(TENANT, tenant):
-            raise Refused(400, "bad_tenant", "the X-Aegis-Tenant header is not a valid tenant name")
+        try:
+            tenant = door.tenant(caller, request.headers.get("x-aegis-tenant"))
+        except NotAllowed as why:
+            raise Refused(400, "bad_tenant", str(why)) from why
 
         raw = b""
         async for chunk in request.stream():
