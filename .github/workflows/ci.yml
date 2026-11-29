@@ -19,3 +19,43 @@ jobs:
     uses: debanjan0212/aegis-pipelines/.github/workflows/python-ci.yml@ecfdc7449b0ddd1359cda91a57544810aa22d4f9 # v0.1.0
     with:
       python-versions: '["3.11","3.13"]'
+
+  image:
+    name: The container image (build, scan, start it read-only)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: make image
+      - name: Scan the image for known vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          scan-type: image
+          image-ref: iris-model-router:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Start it as it runs on a cluster (not root, read-only files) and ask for its models
+        run: |
+          test "$(docker inspect --format '{{.Config.User}}' iris-model-router:local)" = "65532:65532"
+          docker run --detach --name iris --network host --read-only \
+            --env IRIS_LOCAL_URL=http://127.0.0.1:11434/v1 --env IRIS_LOCAL_MODEL=any iris-model-router:local
+          for attempt in $(seq 1 30); do
+            curl --silent --fail http://127.0.0.1:8080/healthz >/dev/null && break
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:8080/v1/models | jq --exit-status '.data[] | select(.id == "local") | .ready'
+          # nothing listens where the local model should be, so a question must come back as "no model answered", not a crash
+          curl --silent http://127.0.0.1:8080/v1/chat/completions --header 'content-type: application/json' \
+            --data '{"messages":[{"role":"user","content":"hello"}]}' | jq --exit-status '.error.code == "no_model_answered"'
+      - name: Show its log (only when a step failed)
+        if: failure()
+        run: docker logs iris
+      - name: Build for amd64 and arm64, the way publishing does, without pushing
+        run: |
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 .

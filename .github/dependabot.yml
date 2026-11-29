@@ -1,4 +1,4 @@
-# Dependabot opens a pull request when a pinned action or the shared workflows have an update.
+# Dependabot opens a pull request when a pinned action, the shared workflows or a base image in the Dockerfile has an update.
 # The Python lock file is rebuilt by hand with `make lock`; the weekly security run says when it must be.
 # The aegis-contracts pin in requirements-aegis.txt is moved by hand, on purpose.
 version: 2
@@ -10,3 +10,13 @@ updates:
     # wait a week before proposing a new release, so a bad one has time to be caught and pulled
     cooldown:
       default-days: 7
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Stay on Python 3.13. The image the service runs on is fixed to 3.13 by its base, so the build image must not move alone.
+      - dependency-name: "library/python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
