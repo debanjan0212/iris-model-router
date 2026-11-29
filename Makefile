@@ -1,7 +1,8 @@
 # The same commands run on a laptop and in CI.
-.PHONY: install lint test run lock check
+.PHONY: install lint test run image lock check
 
 PORT ?= 8080
+IMAGE ?= iris-model-router:local
 # Ollama's address on this machine. Set MODEL to a model you pulled:  make run MODEL=<name>
 LOCAL_URL ?= http://localhost:11434/v1
 MODEL ?=
@@ -22,7 +23,11 @@ run:  ## start iris on this machine, in front of a local model. No sign-in, so i
 	@test -n "$(MODEL)" || { echo "Say which local model:  make run MODEL=<a model you pulled with ollama>"; exit 1; }
 	IRIS_LOCAL_URL=$(LOCAL_URL) IRIS_LOCAL_MODEL=$(MODEL) IRIS_PORT=$(PORT) python -m iris_router
 
-lock:  ## after changing dependencies in pyproject.toml (needs uv)
+image:  ## build the container image (needs Docker)
+	docker build --tag $(IMAGE) .
+
+lock:  ## after changing dependencies in pyproject.toml (needs uv). One file for the checks, one for the image
 	uv pip compile pyproject.toml --extra dev --universal --generate-hashes --python-version 3.11 -o requirements.lock
+	uv pip compile pyproject.toml --universal --generate-hashes --python-version 3.11 -o requirements-run.lock
 
 check: lint test

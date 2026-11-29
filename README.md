@@ -116,6 +116,21 @@ Start it with `python -m iris_router` and these settings. The three `AEGIS_` one
 
 `GET /healthz` needs no token. Use it for the health check.
 
+## The container image
+
+The image is `ghcr.io/debanjan0212/iris-model-router:<version>`, for amd64 and arm64. It is built on a base with no
+shell and no package manager, runs as user 65532, and needs no writable files, so run it with a read-only filesystem.
+A version is published once, when it reaches `main`, and never replaced. To publish a new one, raise `version` in
+`pyproject.toml`.
+
+```bash
+make image      # builds iris-model-router:local on your machine (needs Docker)
+```
+
+Inside a container iris listens on this machine only until `AEGIS_ISSUER` is set, which means nothing outside the
+container can reach it. That is on purpose: without sign-in it must not be reachable. On a cluster, set the sign-in
+settings from the table above.
+
 ## Your own models file
 
 Copy [`iris_router/models.yaml`](iris_router/models.yaml), change it, and set `IRIS_MODELS` to your copy. Every entry must
@@ -146,5 +161,4 @@ make check     # lint and 43 tests. The tests start stand-in providers on this m
   The first real call waits for a go, because it costs money.
 - **Cloud sign-in without a key** (workload identity). Today a cloud entry needs a key in the environment or a token in a file.
 - **The allowance lives in memory**, per copy of iris. Run one copy, or the ceiling is per copy. It resets when iris restarts.
-- **A container image.** It comes with the cluster install in aegis-deploy.
 - Counting tokens. Iris counts requests; the provider's answer carries the token counts and the caller records them.
