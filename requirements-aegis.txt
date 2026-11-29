@@ -1,0 +1,2 @@
+# The other Aegis packages this one needs, each pinned to one commit. Installed with --no-deps after the hashed lock file.
+aegis-contracts @ https://github.com/debanjan0212/aegis-contracts/archive/6211bffe81cffe5df3d466a69c20840678e91af2.tar.gz

@@ -1,0 +1,52 @@
+# The models iris can send a request to. Copy this file to change it and point IRIS_MODELS at your copy.
+#
+# Every provider here speaks the same language (the OpenAI chat completions API), so switching cloud is
+# picking a different id. Nothing secret goes in this file: a key is named here and read from the
+# environment or from a file when a request is sent.
+#
+#   id        what callers ask for
+#   url       the provider's address, up to where /chat/completions begins. ${NAME} is read from the environment
+#   model     what the provider calls the model
+#   paid      true if a request costs money. Paid models are refused until IRIS_ALLOW_PAID=true
+#   key_env   the environment variable that holds the key
+#   key_file  or a file that holds it, for tokens that something else keeps fresh
+#   fallback  ids to try, in order, when this one is down. A paid fallback is skipped while paid models are off
+#
+# An entry is "ready" when everything it names is set. GET /v1/models shows what is missing.
+
+default: local
+
+limits:
+  max_request_bytes: 1000000
+  max_output_tokens: 4096
+  paid_requests_per_tenant_per_day: 200   # with the two limits above, this caps what a tenant can spend in a day
+  seconds_to_wait_for_a_model: 120
+
+models:
+  - id: local
+    label: Local model (Ollama, vLLM, llama.cpp or anything else that speaks the OpenAI API)
+    url: ${IRIS_LOCAL_URL}            # Ollama on this machine: http://localhost:11434/v1
+    model: ${IRIS_LOCAL_MODEL}        # a model you pulled that can use tools
+    paid: false
+
+  - id: azure
+    label: Azure OpenAI
+    url: ${AZURE_OPENAI_ENDPOINT}/openai/v1     # the endpoint looks like https://NAME.openai.azure.com
+    model: ${AZURE_OPENAI_DEPLOYMENT}           # your deployment name
+    key_env: AZURE_OPENAI_API_KEY
+    output_limit_field: max_completion_tokens
+    paid: true
+
+  - id: bedrock
+    label: Amazon Bedrock
+    url: https://bedrock-runtime.${AWS_REGION}.amazonaws.com/openai/v1
+    model: ${BEDROCK_MODEL_ID}
+    key_env: AWS_BEARER_TOKEN_BEDROCK           # an Amazon Bedrock API key
+    paid: true
+
+  - id: vertex
+    label: Google Vertex AI
+    url: https://${VERTEX_LOCATION}-aiplatform.googleapis.com/v1/projects/${GOOGLE_CLOUD_PROJECT}/locations/${VERTEX_LOCATION}/endpoints/openapi
+    model: ${VERTEX_MODEL}                      # for example google/<a Gemini model>
+    key_file: ${VERTEX_TOKEN_FILE}              # a Google access token. It lasts about an hour, so something must keep the file fresh
+    paid: true
