@@ -100,6 +100,7 @@ Start it with `python -m iris_router` and these settings. The three `AEGIS_` one
 | `AEGIS_ISSUER` | The identity provider's issuer address. Setting it switches sign-in on and makes iris listen on all addresses | empty: this machine only |
 | `AEGIS_AUDIENCE` | The audience a token must carry | `aegis-api` |
 | `AEGIS_SERVICES` | Client ids allowed to call for a tenant, comma separated | `aegis-agents` |
+| `AEGIS_JWKS_URL` | Where to fetch the sign-in keys from inside, when a pod cannot reach the address the tokens carry. Must be `https` | fetched from the issuer |
 | `IRIS_ALLOW_PAID` | `true` allows paid models | off |
 | `IRIS_MODELS` | Path to your own models file | the file in this package |
 | `IRIS_PORT` | Port to listen on | `8080` |
