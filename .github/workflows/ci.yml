@@ -59,7 +59,3 @@ jobs:
         run: |
           docker buildx create --use
           docker buildx build --platform linux/amd64,linux/arm64 .
-      - name: Print the exact builds of the two base images
-        run: |
-          docker buildx imagetools inspect docker.io/library/python:3.13-slim-trixie --format '{{.Manifest.Digest}}'
-          docker buildx imagetools inspect gcr.io/distroless/python3-debian13:nonroot --format '{{.Manifest.Digest}}'

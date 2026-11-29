@@ -2,7 +2,8 @@
 #
 # The packages are collected on the machine doing the build and for the processor the image is meant for,
 # from ready-made wheels only, each checked against the checksum in the lock file. Nothing is compiled.
-FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie AS build
+# Both base images are pinned to an exact build; Dependabot proposes newer ones.
+FROM --platform=$BUILDPLATFORM docker.io/library/python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
 ARG TARGETARCH
 WORKDIR /src
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore
@@ -20,7 +21,7 @@ COPY iris_router/ iris_router/
 RUN pip install --no-deps --no-build-isolation --target /deps -r requirements-aegis.txt .
 
 # No shell, no package manager, not root. Python 3.13, the same as the build stage.
-FROM gcr.io/distroless/python3-debian13:nonroot
+FROM gcr.io/distroless/python3-debian13:nonroot@sha256:72de1dda9d4c52c370e2ef2d93c28e3e1a8193c92058b7dfa42bace38a83d114
 ENV PYTHONPATH=/deps PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=build /deps /deps
 USER 65532:65532
